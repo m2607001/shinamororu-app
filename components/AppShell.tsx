@@ -19,10 +19,8 @@ export function AppShell() {
   const todayKey = today ? dateKey(today) : null;
   const day = (todayKey && records?.days[todayKey]) || emptyDay();
   const updateToday = (fn: Parameters<typeof updateDay>[1]) => todayKey && updateDay(todayKey, fn);
-  // まだできていない「やること」の数（記録タブの通知バッジ用。過去の日のぶんも含む）
-  const todoCount = records
-    ? Object.values(records.days).reduce((n, d) => n + d.log.filter((l) => !l.done).length, 0)
-    : 0;
+  // 今日まだできていない「やること」の数（記録タブの通知バッジ用。やることリストは毎日リセット）
+  const todoCount = records ? day.log.filter((l) => !l.done).length : 0;
   const [showLog, setShowLog] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
   const [toastOn, setToastOn] = useState(false);

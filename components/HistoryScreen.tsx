@@ -30,12 +30,15 @@ export function HistoryScreen({ records, today, onDone }: Props) {
       })
     : [];
 
-  // やることリスト：まだできていないもの（古い順＝先に追加したものが上）
-  const todos = entries.filter((l) => !l.done).sort((a, b) => a.at - b.at);
+  // やることリスト：今日追加して、まだできていないもの（古い順＝先に追加したものが上）
+  // 日付が変わるとリセット。前の日のできなかったものはリストには出さず、「できなかった」の数に入れる
+  const todayKey = today ? dateKey(today) : null;
+  const todos = entries.filter((l) => !l.done && l.key === todayKey).sort((a, b) => a.at - b.at);
   // できたこと：できた時刻の新しい順
   const logs = entries.filter((l) => l.done).sort((a, b) => (b.doneAt ?? b.at) - (a.doneAt ?? a.at));
 
   const doneCount = logs.length;
+  const missedCount = entries.filter((l) => !l.done && l.key !== todayKey).length;
   const goodDays = Object.values(days).filter((d) => (d.score ?? 0) > 0).length;
 
   // 連続記録：今日（未記録なら昨日）からさかのぼって、スコア1以上が続いた日数
@@ -48,7 +51,10 @@ export function HistoryScreen({ records, today, onDone }: Props) {
       <p className="lead">やることをこなして、毎日を記録していこう。</p>
 
       <div className="card">
-        <div className="sechead">📝 やることリスト</div>
+        <div className="sechead">
+          <span className="sechead-title">📝 今日のやること</span>
+          <span className="sechead-note">🌙 0時にリセット</span>
+        </div>
         {todos.length === 0 ? (
           <p className="empty">
             やることはありません。
@@ -62,9 +68,7 @@ export function HistoryScreen({ records, today, onDone }: Props) {
                 <div className="ic">{l.icon}</div>
                 <div className="body">
                   <div className="t">{l.title}</div>
-                  <div className="s">
-                    {l.when}・{l.src}から
-                  </div>
+                  <div className="s">{l.src}から</div>
                 </div>
                 <button className="donebtn" onClick={() => onDone(l.key, l.at)}>
                   できた！
@@ -96,6 +100,10 @@ export function HistoryScreen({ records, today, onDone }: Props) {
           <div className="stat">
             <div className="n">{doneCount}</div>
             <div className="l">できたこと</div>
+          </div>
+          <div className="stat">
+            <div className="n">{missedCount}</div>
+            <div className="l">できなかった</div>
           </div>
           <div className="stat">
             <div className="n">{goodDays}日</div>
