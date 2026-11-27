@@ -8,6 +8,7 @@ import { GachaScreen } from "./GachaScreen";
 import { HistoryScreen } from "./HistoryScreen";
 import { Modal } from "./Modal";
 import { ReviewScreen } from "./ReviewScreen";
+import { SettingsScreen } from "./SettingsScreen";
 import { SuggestScreen } from "./SuggestScreen";
 import { TabBar, type Tab } from "./TabBar";
 
@@ -105,6 +106,9 @@ export function AppShell() {
               toast("できた！おつかれさま 🎉");
             }}
           />
+        </section>
+        <section className={screen("settings")}>
+          <SettingsScreen toast={toast} />
         </section>
       </main>
 

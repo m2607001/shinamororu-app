@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { ACTS, GACHA_PER_DAY, GENRE_ITEMS, GENRES, minText, pick, type Activity, type GenreFilter } from "@/lib/data";
+import { sfx } from "@/lib/sound";
 import { Chips } from "./Chips";
 import { Modal } from "./Modal";
 
@@ -9,6 +10,41 @@ const BALL_POS = [
   [20, 120], [62, 138], [106, 128], [150, 140], [170, 98], [40, 78],
   [90, 86], [130, 64], [70, 40], [118, 22], [16, 34], [160, 40],
 ];
+
+/** レアが出る確率（3%） */
+const RARE_RATE = 0.03;
+const GOLD = ["#FFD54A", "#F5B800", "#FFF1A8", "#E0A100", "#FFFFFF"];
+
+// 演出のタイミング（ms）
+const T_DROP = 800; // カプセルが取り出し口に落ちる
+const T_OPENING = 1500; // 真ん中に大きいカプセルが出る
+const WOBBLE = 1100; // プルプルする長さ（レアは長め）
+const WOBBLE_RARE = 1800;
+const BURST = 380; // パカッと開いてから結果カードが出るまで
+
+/** idle → wobble（プルプル）→ burst（パカッ）→ result（結果カード） */
+type Stage = "idle" | "wobble" | "burst" | "result";
+type Pull = { act: Activity; rare: boolean };
+type Piece = { id: number; dx: number; dy: number; rot: number; color: string; w: number; h: number; delay: number; dur: number; spark: boolean };
+
+function makeConfetti(colors: string[], n: number): Piece[] {
+  return Array.from({ length: n }, (_, i) => {
+    const ang = Math.random() * Math.PI * 2;
+    const dist = 90 + Math.random() * 130;
+    return {
+      id: i,
+      dx: Math.cos(ang) * dist,
+      dy: Math.sin(ang) * dist - 60,
+      rot: Math.random() * 720 - 360,
+      color: colors[i % colors.length],
+      w: 6 + Math.random() * 6,
+      h: 8 + Math.random() * 8,
+      delay: Math.random() * 0.15,
+      dur: 1.4 + Math.random() * 0.8,
+      spark: i % 8 === 0,
+    };
+  });
+}
 
 type Props = {
   remain: number;
@@ -20,8 +56,11 @@ export function GachaScreen({ remain, onSpin, onDo }: Props) {
   const [genre, setGenre] = useState<GenreFilter>("all");
   const [spinning, setSpinning] = useState(false);
   const handleRef = useRef<HTMLButtonElement>(null);
-  const [dropColor, setDropColor] = useState<string | null>(null);
-  const [result, setResult] = useState<Activity | null>(null);
+  const [drop, setDrop] = useState<{ color: string; rare: boolean } | null>(null);
+  const [stage, setStage] = useState<Stage>("idle");
+  const [pull, setPull] = useState<Pull | null>(null);
+  const [confetti, setConfetti] = useState<Piece[]>([]);
+  const busy = useRef(false); // 演出中は回せない（「もう一回」から呼ぶ時も最新の状態を見るため ref）
   const timers = useRef<number[]>([]);
 
   const cols =
@@ -30,26 +69,48 @@ export function GachaScreen({ remain, onSpin, onDo }: Props) {
       : [GENRES[genre].color];
 
   const spin = () => {
-    if (remain <= 0 || spinning) return;
+    if (remain <= 0 || busy.current) return;
+    busy.current = true;
     onSpin();
     const pool = ACTS.filter((a) => genre === "all" || a.g === genre);
-    const act = pick(pool);
+    const p: Pull = { act: pick(pool), rare: Math.random() < RARE_RATE };
+    const color = GENRES[p.act.g].color;
+    const tOpen = T_OPENING + (p.rare ? WOBBLE_RARE : WOBBLE);
+
+    sfx.rattle();
     handleRef.current?.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(360deg)" }], { duration: 600 });
     setSpinning(true);
-    setDropColor(null);
+    setDrop(null);
+    setConfetti([]);
     timers.current.forEach(clearTimeout);
     timers.current = [
       window.setTimeout(() => {
         setSpinning(false);
-        setDropColor(GENRES[act.g].color);
-      }, 800),
-      window.setTimeout(() => setResult(act), 1500),
+        setDrop({ color, rare: p.rare });
+        sfx.drop();
+      }, T_DROP),
+      window.setTimeout(() => {
+        setPull(p);
+        setStage("wobble");
+      }, T_OPENING),
+      window.setTimeout(() => {
+        setStage("burst");
+        sfx.open();
+        if (p.rare) sfx.fanfare();
+        setConfetti(makeConfetti(p.rare ? GOLD : [color, "var(--main)", "var(--main2)", "#FFE27A", "#fff"], p.rare ? 70 : 40));
+      }, tOpen),
+      window.setTimeout(() => setStage("result"), tOpen + BURST),
+      window.setTimeout(() => setConfetti([]), tOpen + 2600),
     ];
   };
 
   const close = () => {
-    setResult(null);
-    setDropColor(null);
+    timers.current.forEach(clearTimeout);
+    setStage("idle");
+    setPull(null);
+    setDrop(null);
+    setConfetti([]);
+    busy.current = false;
   };
 
   // remain は spin 時点で親が減らしているので、モーダル表示時の値がそのまま「残り回数」
@@ -83,7 +144,7 @@ export function GachaScreen({ remain, onSpin, onDo }: Props) {
           />
           <div className="turn">まわす</div>
           <div className="slot" />
-          {dropColor && <div className="drop show" style={{ background: dropColor }} />}
+          {drop && <div className={"drop show" + (drop.rare ? " rare" : "")} style={{ background: drop.color }} />}
         </div>
       </div>
 
@@ -98,19 +159,33 @@ export function GachaScreen({ remain, onSpin, onDo }: Props) {
       </div>
       <p className="note">ガチャは1日3回まで。引きすぎて迷わないための制限です。</p>
 
-      {result && (
-        <Modal onClose={close}>
-          <div className="icon">{result.icon}</div>
-          <span className="tag" style={{ background: GENRES[result.g].color }}>
-            {GENRES[result.g].name}
+      {/* 演出：カプセルがプルプル → パカッ */}
+      {pull && (stage === "wobble" || stage === "burst") && (
+        <div className={"overlay show opening" + (pull.rare ? " rare" : "")} aria-live="polite">
+          {pull.rare && <div className="rays" />}
+          {pull.rare && <div className="rare-label">✨ レア ✨</div>}
+          <div className={"capsule" + (pull.rare ? " rare" : "") + (stage === "burst" ? " open" : "")}>
+            <div className="cap-top" style={pull.rare ? undefined : { background: GENRES[pull.act.g].color }} />
+            <div className="cap-bot" />
+          </div>
+          {stage === "burst" && <div className="flash" />}
+        </div>
+      )}
+
+      {pull && stage === "result" && (
+        <Modal onClose={close} className={pull.rare ? "rare" : undefined}>
+          {pull.rare && <div className="rare-ribbon">✨ レア ✨</div>}
+          <div className="icon">{pull.act.icon}</div>
+          <span className="tag" style={{ background: GENRES[pull.act.g].color }}>
+            {GENRES[pull.act.g].name}
           </span>
-          <div className="title">{result.title}</div>
+          <div className="title">{pull.act.title}</div>
           <div className="ask">…するのはいかがでしょうか？</div>
-          <div className="meta">目安 {minText(result.min)}</div>
+          <div className="meta">目安 {minText(pull.act.min)}</div>
           <button
             className="btn primary"
             onClick={() => {
-              onDo(result);
+              onDo(pull.act);
               close();
             }}
           >
@@ -137,6 +212,32 @@ export function GachaScreen({ remain, onSpin, onDo }: Props) {
             とじる
           </button>
         </Modal>
+      )}
+
+      {/* 紙吹雪（結果カードの上にも重ねて降らせる） */}
+      {confetti.length > 0 && (
+        <div className="confetti" aria-hidden>
+          {confetti.map((c) => (
+            <i
+              key={c.id}
+              className={c.spark ? "spark" : undefined}
+              style={
+                {
+                  "--dx": `${c.dx}px`,
+                  "--dy": `${c.dy}px`,
+                  "--rot": `${c.rot}deg`,
+                  "--delay": `${c.delay}s`,
+                  "--dur": `${c.dur}s`,
+                  background: c.color,
+                  width: c.w,
+                  height: c.h,
+                } as CSSProperties
+              }
+            >
+              {c.spark ? "✨" : null}
+            </i>
+          ))}
+        </div>
       )}
     </>
   );

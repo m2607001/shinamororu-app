@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { M_PLUS_Rounded_1c } from "next/font/google";
+import { THEME_BOOT_SCRIPT } from "@/lib/themeData";
 import "./globals.css";
 
 const rounded = M_PLUS_Rounded_1c({
@@ -22,7 +23,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ja" className={rounded.variable}>
+    // data-theme は表示前のスクリプトが書き換えるので、ずれの警告を出さない
+    <html lang="ja" className={rounded.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+      </head>
       <body>{children}</body>
     </html>
   );
