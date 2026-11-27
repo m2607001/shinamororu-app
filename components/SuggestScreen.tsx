@@ -118,7 +118,7 @@ export function SuggestScreen({ onDo }: { onDo: (a: Activity) => void }) {
               onClick={() => {
                 push(
                   { me: true, body: "いいね、やる！" },
-                  { me: false, body: "いってらっしゃい！終わったら「ふりかえり」で今日をまとめてね。" },
+                  { me: false, body: "いってらっしゃい！終わったら「記録」のやることリストで「できた！」を押してね。" },
                 );
                 onDo(current);
                 setPhase("done");

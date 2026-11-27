@@ -18,6 +18,10 @@ export function AppShell() {
   const todayKey = today ? dateKey(today) : null;
   const day = (todayKey && records?.days[todayKey]) || emptyDay();
   const updateToday = (fn: Parameters<typeof updateDay>[1]) => todayKey && updateDay(todayKey, fn);
+  // まだできていない「やること」の数（記録タブの通知バッジ用。過去の日のぶんも含む）
+  const todoCount = records
+    ? Object.values(records.days).reduce((n, d) => n + d.log.filter((l) => !l.done).length, 0)
+    : 0;
   const [showLog, setShowLog] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
   const [toastOn, setToastOn] = useState(false);
@@ -32,7 +36,7 @@ export function AppShell() {
   };
 
   const addLog = (a: Activity, src: LogEntry["src"]) =>
-    updateToday((d) => ({ ...d, log: [...d.log, { icon: a.icon, title: a.title, src, done: true, at: Date.now() }] }));
+    updateToday((d) => ({ ...d, log: [...d.log, { icon: a.icon, title: a.title, src, done: false, at: Date.now() }] }));
 
   const changeTab = (t: Tab) => {
     setTab(t);
@@ -71,7 +75,12 @@ export function AppShell() {
           />
         </section>
         <section className={screen("suggest")}>
-          <SuggestScreen onDo={(a) => addLog(a, "提案")} />
+          <SuggestScreen
+            onDo={(a) => {
+              addLog(a, "提案");
+              toast("やることリストに追加しました");
+            }}
+          />
         </section>
         <section className={screen("review")}>
           <ReviewScreen
@@ -85,11 +94,21 @@ export function AppShell() {
           />
         </section>
         <section className={screen("history")}>
-          <HistoryScreen records={records} today={today} />
+          <HistoryScreen
+            records={records}
+            today={today}
+            onDone={(key, at) => {
+              updateDay(key, (d) => ({
+                ...d,
+                log: d.log.map((l) => (l.at === at ? { ...l, done: true, doneAt: Date.now() } : l)),
+              }));
+              toast("できた！おつかれさま 🎉");
+            }}
+          />
         </section>
       </main>
 
-      <TabBar tab={tab} onChange={changeTab} />
+      <TabBar tab={tab} onChange={changeTab} badges={{ history: todoCount }} />
 
       {showLog && (
         <Modal onClose={() => setShowLog(false)}>

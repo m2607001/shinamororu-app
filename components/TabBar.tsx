@@ -9,15 +9,34 @@ const TABS: { key: Tab; label: string; icon: React.ReactNode }[] = [
   { key: "history", label: "記録", icon: <><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M3 9h18M8 2v4M16 2v4" /></> },
 ];
 
-export function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
+type Props = {
+  tab: Tab;
+  onChange: (t: Tab) => void;
+  /** タブごとの通知バッジの数（0 なら表示しない） */
+  badges?: Partial<Record<Tab, number>>;
+};
+
+export function TabBar({ tab, onChange, badges = {} }: Props) {
   return (
     <nav>
-      {TABS.map((t) => (
-        <button key={t.key} className={tab === t.key ? "on" : ""} onClick={() => onChange(t.key)}>
-          <svg viewBox="0 0 24 24">{t.icon}</svg>
-          {t.label}
-        </button>
-      ))}
+      {TABS.map((t) => {
+        const n = badges[t.key] ?? 0;
+        return (
+          <button
+            key={t.key}
+            className={tab === t.key ? "on" : ""}
+            onClick={() => onChange(t.key)}
+            aria-label={n > 0 ? `${t.label}（やることが${n}件）` : undefined}
+          >
+            <span className="tabicon">
+              <svg viewBox="0 0 24 24">{t.icon}</svg>
+              {/* key に数を入れて、増えるたびにポンッと出るアニメをやり直す */}
+              {n > 0 && <span key={n} className={"tabbadge" + (n > 99 ? " wide" : "")}>{n > 99 ? "99+" : n}</span>}
+            </span>
+            {t.label}
+          </button>
+        );
+      })}
     </nav>
   );
 }

@@ -114,7 +114,7 @@ export function GachaScreen({ remain, onSpin, onDo }: Props) {
               close();
             }}
           >
-            やってみる！
+            やることリストに追加する
           </button>
           {remain > 0 ? (
             <button
