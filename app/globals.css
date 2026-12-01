@@ -90,6 +90,31 @@ h2{font-size:18px;font-weight:800;margin:10px 2px 4px}
 .dots i.used{background:var(--line)}
 .note{font-size:11.5px;color:var(--sub);text-align:center}
 
+/* ガチャのチュートリアル・ヒント */
+.h2row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.help-btn{font:inherit;font-size:12px;font-weight:800;color:var(--head);background:#fff;border:1.5px solid var(--line);border-radius:99px;padding:5px 12px;margin-top:6px;cursor:pointer}
+.handle-ring{position:absolute;left:20px;top:16px;width:76px;height:76px;border-radius:50%;border:4px solid #fff;animation:ring 1.4s ease-out infinite;pointer-events:none}
+@keyframes ring{from{transform:scale(.85);opacity:.9}to{transform:scale(1.35);opacity:0}}
+.tap-hint{position:absolute;left:-6px;top:-40px;background:var(--ink);color:#fff;font-size:12px;font-weight:800;border-radius:99px;padding:6px 12px;white-space:nowrap;pointer-events:none;z-index:2;animation:hintbob 1s ease-in-out infinite alternate}
+.tap-hint::after{content:"";position:absolute;left:44px;bottom:-6px;border:6px solid transparent;border-bottom:none;border-top-color:var(--ink)}
+@keyframes hintbob{from{transform:translateY(0)}to{transform:translateY(-5px)}}
+.result.tut .title{font-size:18px;margin-top:4px}
+.tut-head{font-size:12px;font-weight:800;color:var(--head);margin-bottom:12px}
+.tut-art{height:130px;display:flex;align-items:center;justify-content:center;margin-bottom:10px;animation:fade .3s}
+.tut-chips{justify-content:center;pointer-events:none}
+.tut-machine{position:relative}
+.tut-handle{animation:tutpress 1.6s ease-in-out infinite}
+.tut-finger{position:absolute;left:66px;top:26px;font-size:34px;animation:tutfinger 1.6s ease-in-out infinite}
+@keyframes tutfinger{0%,100%{transform:translateY(14px)}40%,55%{transform:translateY(0)}}
+@keyframes tutpress{0%,40%{transform:rotate(0)}55%,100%{transform:rotate(360deg)}}
+.tut-art-icon{font-size:72px;line-height:1}
+.tut-body{font-size:13px;line-height:1.7;color:var(--sub);margin-bottom:12px}
+.tut-body b{color:var(--ink)}
+.tut-dots{display:flex;justify-content:center;gap:6px;margin-bottom:6px}
+.tut-dots i{width:8px;height:8px;border-radius:50%;background:var(--line)}
+.tut-dots i.on{background:var(--main);width:20px;border-radius:4px}
+.btn.ghost.tut-skip{border:none;box-shadow:none;color:var(--sub);font-size:13px;padding:8px}
+
 /* buttons */
 .btn{display:block;width:100%;border:none;border-radius:16px;padding:14px;font:inherit;font-weight:800;font-size:15px;cursor:pointer;box-shadow:0 4px 0 #0000001f;transition:transform .08s}
 .btn:active{transform:translateY(2px);box-shadow:0 2px 0 #0000001f}

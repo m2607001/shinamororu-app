@@ -1,7 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import { WEEKDAYS } from "@/lib/data";
 import { dateKey, type Records } from "@/lib/store";
+import { Modal } from "./Modal";
 
 type Props = {
   records: Records | null;
@@ -20,6 +22,8 @@ const whenLabel = (n: number) => (n === 0 ? "今日" : n === 1 ? "昨日" : `${n
 
 export function HistoryScreen({ records, today, onDone }: Props) {
   const days = records?.days ?? {};
+  // 「できた！」の確認中の項目（できたにすると戻せないので、押しまちがい防止に一度聞く）
+  const [confirm, setConfirm] = useState<{ key: string; at: number; icon: string; title: string } | null>(null);
   const scoreOn = (n: number) => (today ? (days[dateKey(daysAgo(today, n))]?.score ?? null) : null);
 
   // 全日ぶんの項目（どの日に入っているかの key つき）
@@ -70,7 +74,10 @@ export function HistoryScreen({ records, today, onDone }: Props) {
                   <div className="t">{l.title}</div>
                   <div className="s">{l.src}から</div>
                 </div>
-                <button className="donebtn" onClick={() => onDone(l.key, l.at)}>
+                <button
+                  className="donebtn"
+                  onClick={() => setConfirm({ key: l.key, at: l.at, icon: l.icon, title: l.title })}
+                >
                   できた！
                 </button>
               </div>
@@ -139,6 +146,27 @@ export function HistoryScreen({ records, today, onDone }: Props) {
         ))}
       </div>
       <p className="proto">※記録はこの端末のブラウザに保存されます</p>
+
+      {confirm && (
+        <Modal onClose={() => setConfirm(null)}>
+          <div className="icon">{confirm.icon}</div>
+          <div className="title">{confirm.title}</div>
+          <div className="ask">これを「できた」にしますか？</div>
+          <div className="meta">※「できた」にすると、もとに戻せません</div>
+          <button
+            className="btn mint"
+            onClick={() => {
+              onDone(confirm.key, confirm.at);
+              setConfirm(null);
+            }}
+          >
+            できた！
+          </button>
+          <button className="btn ghost" onClick={() => setConfirm(null)}>
+            まだやってない
+          </button>
+        </Modal>
+      )}
     </>
   );
 }

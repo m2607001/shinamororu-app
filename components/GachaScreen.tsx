@@ -1,10 +1,22 @@
 "use client";
 
-import { useRef, useState, type CSSProperties } from "react";
+import { useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { ACTS, GACHA_PER_DAY, GENRE_ITEMS, GENRES, minText, pick, type Activity, type GenreFilter } from "@/lib/data";
+import { createSetting } from "@/lib/setting";
 import { sfx } from "@/lib/sound";
 import { Chips } from "./Chips";
+import { GachaTutorial } from "./GachaTutorial";
 import { Modal } from "./Modal";
+
+const isBool = (v: unknown): v is boolean => typeof v === "boolean";
+/** チュートリアルを見終わったか（初回だけ自動で出す） */
+const tutorialSeen = createSetting("kyou-nani:gacha-tutorial-seen", false, isBool);
+/** 一度でもガチャをまわしたか（まわすまでハンドルに「ここをタップ」を出す） */
+const hasSpun = createSetting("kyou-nani:gacha-spun", false, isBool);
+
+const noopSubscribe = () => () => {};
+/** サーバー描画時は false。保存済みの設定が読めるまでチュートリアルを出さないため */
+const useIsClient = () => useSyncExternalStore(noopSubscribe, () => true, () => false);
 
 const BALL_POS = [
   [20, 120], [62, 138], [106, 128], [150, 140], [170, 98], [40, 78],
@@ -62,6 +74,16 @@ export function GachaScreen({ remain, onSpin, onDo }: Props) {
   const [confetti, setConfetti] = useState<Piece[]>([]);
   const busy = useRef(false); // 演出中は回せない（「もう一回」から呼ぶ時も最新の状態を見るため ref）
   const timers = useRef<number[]>([]);
+  const isClient = useIsClient();
+  const seen = tutorialSeen.useValue();
+  const spun = hasSpun.useValue();
+  const [helpOpen, setHelpOpen] = useState(false);
+  const showTutorial = isClient && (helpOpen || !seen);
+  const closeTutorial = () => {
+    tutorialSeen.set(true);
+    setHelpOpen(false);
+  };
+  const showHint = isClient && !spun && !showTutorial && remain > 0;
 
   const cols =
     genre === "all"
@@ -72,6 +94,7 @@ export function GachaScreen({ remain, onSpin, onDo }: Props) {
     if (remain <= 0 || busy.current) return;
     busy.current = true;
     onSpin();
+    if (!hasSpun.get()) hasSpun.set(true);
     const pool = ACTS.filter((a) => genre === "all" || a.g === genre);
     const p: Pull = { act: pick(pool), rare: Math.random() < RARE_RATE };
     const color = GENRES[p.act.g].color;
@@ -116,7 +139,12 @@ export function GachaScreen({ remain, onSpin, onDo }: Props) {
   // remain は spin 時点で親が減らしているので、モーダル表示時の値がそのまま「残り回数」
   return (
     <>
-      <h2>ヒマつぶしガチャ</h2>
+      <div className="h2row">
+        <h2>ヒマつぶしガチャ</h2>
+        <button className="help-btn" onClick={() => setHelpOpen(true)}>
+          ？ 使い方
+        </button>
+      </div>
       <p className="lead">迷ったらまわすだけ。今日やることをガチャが決めます。</p>
 
       <div className="card">
@@ -135,6 +163,7 @@ export function GachaScreen({ remain, onSpin, onDo }: Props) {
           ))}
         </div>
         <div className="base">
+          {showHint && <div className="handle-ring" aria-hidden />}
           <button
             ref={handleRef}
             className="handle"
@@ -143,6 +172,11 @@ export function GachaScreen({ remain, onSpin, onDo }: Props) {
             onClick={spin}
           />
           <div className="turn">まわす</div>
+          {showHint && (
+            <div className="tap-hint" aria-hidden>
+              👆 ここをタップ！
+            </div>
+          )}
           <div className="slot" />
           {drop && <div className={"drop show" + (drop.rare ? " rare" : "")} style={{ background: drop.color }} />}
         </div>
@@ -213,6 +247,8 @@ export function GachaScreen({ remain, onSpin, onDo }: Props) {
           </button>
         </Modal>
       )}
+
+      {showTutorial && <GachaTutorial onClose={closeTutorial} />}
 
       {/* 紙吹雪（結果カードの上にも重ねて降らせる） */}
       {confetti.length > 0 && (
